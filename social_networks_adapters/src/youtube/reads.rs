@@ -121,11 +121,11 @@ struct Hold {
 //@codestyle::skip(swappable-args)
 async fn pull(id: &str, out: &str) -> Result<()> {
 	yt_dlp(&[
-		// the default client hands back URLs that 403 on download, and the mobile ones are offered
-		// nothing above 360p, at which a dashboard in a screen-share stops being readable. Youtube puts
-		// some sessions of a client on SABR-only streaming, which offers none, so two clients are asked.
+		// youtube moves which client serves 480–720p: the default one has 403'd on download, the mobile
+		// ones are offered nothing above 360p, and a SABR-only session of a client offers none. So all
+		// three are asked.
 		"--extractor-args",
-		"youtube:player_client=web_embedded,android_vr",
+		"youtube:player_client=default,web_embedded,android_vr",
 		// the floor is what makes on-screen text legible and the ceiling is what keeps the pull cheap;
 		// a video offering neither is refused rather than pulled illegible
 		"-f",
