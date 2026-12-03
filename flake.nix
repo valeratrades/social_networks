@@ -48,7 +48,7 @@
           jobs.default = true;
           jobs.errors.install.packages = [ "mold" ]; # the purpose tests evaluate person files with `nix eval`
           jobs.warnings.install = { packages = [ "mold" ]; debug = true; };
-          containerRelease = { registry = "ghcr.io/valeratrades"; };
+          containerRelease = { };
           release = {
             default = true;
             cargoTomlPath = "./social_networks/Cargo.toml";
@@ -120,11 +120,33 @@
         '';
         # One image, every daemon (`contract.daemons` below).
         containerStd = v_flakes.container.implement {
-          inherit pkgs pname;
+          inherit pkgs;
           containers."" = {
             port = null;
             healthPath = null;
             criticality = "normal";
+            secretEnv = {
+              CLAUDE_CODE_OAUTH_TOKEN = "optional";
+              DEFAULT_MAIL = "optional";
+              DEFAULT_PASSWORD = "optional";
+              DEFAULT_USERNAME = "optional";
+              DISCORD_AUTH = "optional";
+              GOOGLE_ICOS1_MAIL_PASS = "optional";
+              GOOGLE_MAIN_MAIL_PASS = "optional";
+              GOOGLE_SPAM_MAIL_PASS = "optional";
+              OPENAI_API_KEY = "optional";
+              PHONE_NUMBER_FR = "optional";
+              TELEGRAM_ALERTS_CHANNEL_ID = "optional";
+              TELEGRAM_API_HASH = "optional";
+              TELEGRAM_BOT_KEY = "optional";
+              TELEGRAM_SESSIONS = "optional";
+              TWITTER_MASTER_BEARER_TOKEN = "optional";
+              TWITTER_OTHER_ACCESS_PUBKEY = "optional";
+              TWITTER_OTHER_ACCESS_SECRET = "optional";
+              TWITTER_OTHER_API_PUBKEY = "optional";
+              TWITTER_OTHER_API_SECRET = "optional";
+              YOUTUBE_API_KEY = "optional";
+            };
             entrypoint = [ "${bin}/bin/${pname}" ];
             contents = [ chromium claude_code_nix.packages.${system}.default pkgs.coreutils pkgs.nodejs patchright ];
             mounts = [ "/data" ];
@@ -151,7 +173,7 @@
 
         # Every subcommand that runs forever. Which of them are deployed is the attacher's call.
         containers = pkgs.lib.recursiveUpdate containerStd.containers {
-          ${pname}.contract.daemons = [ "dms" "email" "telegram-channel-watch" "twitter" "twitter-schedule" "youtube" ];
+          "".contract.daemons = [ "dms" "email" "telegram-channel-watch" "twitter" "twitter-schedule" "youtube" ];
         };
 
         devShells.default =
