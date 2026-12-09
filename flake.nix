@@ -1,6 +1,6 @@
 {
   inputs = {
-    v_flakes.url = "github:valeratrades/v_flakes?ref=v1.6";
+    v_flakes.url = "github:EV-Main/v_flakes?ref=v1.6";
     claude_code_nix = {
       url = "github:sadjow/claude-code-nix"; # a newer model needs a newer CLI, and nixpkgs trails the releases
       inputs.nixpkgs.follows = "v_flakes/nixpkgs";
