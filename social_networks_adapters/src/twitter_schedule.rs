@@ -80,9 +80,9 @@ enum ScheduleError {
 	Unhandled(String),
 }
 
-impl<E: Into<color_eyre::eyre::Report>> From<E> for ScheduleError {
-	fn from(e: E) -> Self {
-		ScheduleError::Unhandled(format!("{:#}", e.into()))
+impl From<color_eyre::eyre::Report> for ScheduleError {
+	fn from(e: color_eyre::eyre::Report) -> Self {
+		ScheduleError::Unhandled(format!("{e:#}"))
 	}
 }
 
@@ -102,7 +102,7 @@ async fn schedule_sentiment_poll(twitter_config: &TwitterConfig, notifier: &Tele
 	//LOOP: daemon - runs until process termination
 	loop {
 		if let Some(last) = db.last_twitter_schedule_attempt().await? {
-			let next = last.checked_add(schedule_duration)?;
+			let next = last.checked_add(schedule_duration).wrap_err("next attempt past jiff's range")?;
 			let wait = Timestamp::now().duration_until(next);
 			info!("last_attempt={last} next={next}");
 			println!("Next poll: {next}");

@@ -205,7 +205,7 @@ async fn newest_upload(client: &reqwest::Client, source: &UploadSource, channel_
 
 /// A page of 50 costs the same quota unit as 1, and lets a premiere scheduled on top not hide the uploads under it.
 fn newest_published(page: &str) -> Result<Option<Upload>, Fault> {
-	let page: PlaylistItems = serde_json::from_str(page)?;
+	let page: PlaylistItems = serde_json::from_str(page).wrap_err("a playlistItems page")?;
 	Ok(page
 		.items
 		.into_iter()

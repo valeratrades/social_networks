@@ -97,9 +97,9 @@ impl Fault {
 	}
 }
 
-impl<E: Into<Report>> From<E> for Fault {
-	fn from(e: E) -> Self {
-		Fault::Unhandled(format!("{:#}", e.into()))
+impl From<Report> for Fault {
+	fn from(e: Report) -> Self {
+		Fault::Unhandled(format!("{e:#}"))
 	}
 }
 

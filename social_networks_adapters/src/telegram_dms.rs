@@ -458,7 +458,7 @@ pub(crate) fn classify(e: &InvocationError) -> Class {
 		InvocationError::Transport(transport::Error::BadStatus { status: 404 }) => Class::Auth, // the server no longer knows our key
 		InvocationError::Transport(_) => Class::Transient(RECONNECT),
 		InvocationError::Rpc(rpc) if rpc.code == 420 => Class::Transient(Duration::from_secs(rpc.value.expect("420s are FLOOD_WAIT_<seconds>").into())),
-		InvocationError::Rpc(rpc) if rpc.code >= 500 => Class::Transient(RECONNECT),
+		InvocationError::Rpc(rpc) if rpc.code >= 500 || rpc.code < 0 => Class::Transient(RECONNECT), // -500 "No workers running", -503 "Timeout": telegram's own backend
 		InvocationError::Rpc(rpc) if rpc.code == 401 || AUTH.iter().any(|name| rpc.is(name)) => Class::Auth,
 		_ => Class::Unhandled,
 	}
@@ -505,6 +505,8 @@ mod tests {
 		assert_eq!(classify(&rpc(400, "CHANNEL_INVALID")), Class::Unhandled);
 		assert_eq!(classify(&rpc(420, "FLOOD_WAIT_31")), Class::Transient(Duration::from_secs(31)));
 		assert_eq!(classify(&rpc(500, "INTERDC_2_CALL_ERROR")), Class::Transient(RECONNECT));
+		assert_eq!(classify(&rpc(-500, "No workers running")), Class::Transient(RECONNECT));
+		assert_eq!(classify(&rpc(-503, "Timeout")), Class::Transient(RECONNECT));
 		assert_eq!(classify(&InvocationError::Dropped), Class::Transient(RECONNECT));
 	}
 }

@@ -90,7 +90,7 @@
           PLAYWRIGHT_SKIP_DRIVER_DOWNLOAD = "1";
           # HOME: the rolodex history tests write under ~/.cache. nix: the purpose tests evaluate
           # person files, and a sandbox has no daemon, so the evaluator gets a store it never writes to.
-          nativeCheckInputs = [ pkgs.nix ];
+          nativeCheckInputs = [ pkgs.nix pkgs.cacert ]; # cacert: the tests build TLS clients off SSL_CERT_FILE, as the image does
           preCheck = ''
             export HOME=$TMPDIR NIX_STATE_DIR=$TMPDIR/nix
             export NIX_CONFIG=$'experimental-features = nix-command\nstore = dummy://'

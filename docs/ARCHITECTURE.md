@@ -126,7 +126,7 @@ Both variants end `listen`: the binary calls `alert()` and exits 78 (`EX_CONFIG`
 | Surface | Transient | Degraded | `AdapterError::Auth` |
 |---|---|---|---|
 | Discord DMs | network errors, close codes 1000-1011, 4000-4003, 4005-4009 | — | close codes 4004, 4010-4014 |
-| Telegram DMs / channel watch | io, dropped, transport errors, RPC 5xx, `FLOOD_WAIT` (sleeps its value), runner exit | — | RPC 401, `AUTH_KEY_*` (incl. `AUTH_KEY_DUPLICATED`), `SESSION_*`, `USER_DEACTIVATED*`, `API_ID_INVALID`, `PHONE_NUMBER_BANNED`; transport 404; not authorized with no terminal |
+| Telegram DMs / channel watch | io, dropped, transport errors, RPC 5xx and negative codes (-500, -503), `FLOOD_WAIT` (sleeps its value), runner exit | — | RPC 401, `AUTH_KEY_*` (incl. `AUTH_KEY_DUPLICATED`), `SESSION_*`, `USER_DEACTIVATED*`, `API_ID_INVALID`, `PHONE_NUMBER_BANNED`; transport 404; not authorized with no terminal |
 | Twitter monitor | 429, 5xx, request not sent | 402 (credits depleted): re-checked hourly | 401, 403 |
 | Twitter schedule | — up to `num_of_retries` attempts per post | 402 (credits depleted): the slot is skipped, reported once | 401, 403 |
 | Email (IMAP + OAuth) | io, IMAP connection lost / BYE, IMAP `[UNAVAILABLE]` and Gmail's `Lookup failed`, Gmail transport and 429/5xx, transient SMTP | — | IMAP `[AUTHENTICATIONFAILED]`; SMTP login failure; OAuth refresh 401/403 |
