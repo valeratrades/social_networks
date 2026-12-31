@@ -18,6 +18,7 @@ get_last_with_len = "allow"
 if_not_else = "warn"
 integer_division = "warn"
 disallowed_methods = "deny"
+len_without_is_empty = "allow"
 
 [workspace.lints.rust]
 stable_features = "allow"
