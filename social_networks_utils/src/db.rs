@@ -238,6 +238,15 @@ impl Database {
 		row.get(0).wrap_err("failed to read attempts")
 	}
 
+	/// For attempts that failed on something other than the message.
+	pub async fn forget_email_attempts(&self, message_id: &str) -> Result<()> {
+		self.conn
+			.execute("DELETE FROM email_attempts WHERE message_id = ?1", [message_id])
+			.await
+			.wrap_err("failed to forget email attempts")?;
+		Ok(())
+	}
+
 	/// Crash mid-post leaves the row with neither outcome, and it still counts as an attempt.
 	pub async fn last_twitter_schedule_attempt(&self) -> Result<Option<Timestamp>> {
 		let mut rows = self

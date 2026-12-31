@@ -621,6 +621,16 @@ impl EmailMonitor {
 				mark_read: false,
 			});
 		}
+		let verdict = self.judge(thread, email).await;
+		if let Err(e) = &verdict
+			&& !matches!(classify(e), Fault::Unhandled(_))
+		{
+			self.db.forget_email_attempts(&email.id).await?; // an outage is not the message's doing, and must not quarantine it
+		}
+		verdict
+	}
+
+	async fn judge(&self, thread: &[EmailMessage], email: &EmailMessage) -> Result<Verdict> {
 		if let Some(script) = self.config.scripts.find(thread)? {
 			return self.hold(script, thread, email).await;
 		}
