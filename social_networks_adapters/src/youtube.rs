@@ -1,7 +1,7 @@
 use std::{collections::HashMap, convert::Infallible};
 
 use clap::Args;
-use color_eyre::eyre::{Context, Result, eyre};
+use color_eyre::eyre::{Context, Report, Result, eyre};
 use jiff::{SignedDuration, Timestamp};
 use quick_xml::{Reader, events::Event};
 use reqwest::StatusCode;
@@ -330,8 +330,8 @@ fn parse_youtube_rss(xml: &str) -> Result<Upload> {
 	Err(eyre!("No video entry found in RSS feed"))
 }
 
-async fn analyze_sentiment(title: &str, llm_config: &LlmConfig) -> Result<String> {
-	let btc_price = btc_price(3).await?;
+async fn analyze_sentiment(title: &str, llm_config: &LlmConfig) -> Result<String, Fault> {
+	let btc_price = btc_price(3).await.map_err(Fault::transient)?;
 
 	let prompt = format!(
 		"You receive a title of a youtube video from a crypto channel and current BTC price in case they reference it. \
@@ -340,8 +340,12 @@ async fn analyze_sentiment(title: &str, llm_config: &LlmConfig) -> Result<String
 		Title of the video: {title}"
 	);
 
-	let lease = v_utils::memory_lease::Lease::acquire().await?;
-	let response = ask_llm::Client::new(llm_config.into()).model(ask_llm::Model::Slow).ask(&prompt).await?;
+	let lease = v_utils::memory_lease::Lease::acquire().await.map_err(Report::from)?;
+	let response = ask_llm::Client::new(llm_config.into())
+		.model(ask_llm::Model::Slow)
+		.ask(&prompt)
+		.await
+		.map_err(|e| Fault::from(&e))?;
 	drop(lease);
 
 	let sentiment = response.text.split_whitespace().next().ok_or_else(|| eyre!("LLM returned an empty sentiment for {title:?}"))?;

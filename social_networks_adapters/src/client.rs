@@ -103,6 +103,26 @@ impl From<Report> for Fault {
 	}
 }
 
+/// The `claude` CLI reports an outage and a spent limit alike as its process failing, so that is transient too.
+impl From<&ask_llm::Error> for Fault {
+	fn from(e: &ask_llm::Error) -> Self {
+		use ask_llm::{Cli, Error, Failure, Unrecoverable};
+		let (Error::Recoverable(exhausted) | Error::Unrecoverable(exhausted)) = e else {
+			return Fault::Unhandled(format!("{e:#}"));
+		};
+		let tried = exhausted.attempts.iter().map(|a| format!("{a}: {}", a.failure)).collect::<Vec<_>>().join("; ");
+		let detail = format!("{e}: {tried}");
+		let any = |of: fn(&Failure) -> bool| exhausted.attempts.iter().any(|a| of(&a.failure));
+		if any(|f| matches!(f, Failure::Recoverable(_) | Failure::Unrecoverable(Unrecoverable::Cli(Cli::Exit { .. } | Cli::Failed { .. })))) {
+			return Fault::Transient(detail);
+		}
+		match any(|f| matches!(f, Failure::Unrecoverable(Unrecoverable::Auth { .. } | Unrecoverable::MissingToken { .. }))) {
+			true => Fault::Auth(detail),
+			false => Fault::Unhandled(detail),
+		}
+	}
+}
+
 /// Pass a successful response through; classify a failed one by what the surface knows of it, else by its status.
 pub(crate) async fn ok_or_classify(response: reqwest::Response, op: &str, known: Known) -> Result<reqwest::Response, Fault> {
 	let status = response.status();
@@ -175,5 +195,28 @@ mod tests {
 		] {
 			assert_eq!(class(code, body, known), expected, "{code} {body}");
 		}
+	}
+
+	#[test]
+	fn llm_failures_classify_by_what_was_tried() {
+		use ask_llm::{Attempt, Error, Exhausted, Failure, Provider};
+		let fault = |status: u16| {
+			let failure = Failure::classify(Provider::Claude, status, None, r#"{"error": {"message": "said why"}}"#);
+			let recoverable = matches!(failure, Failure::Recoverable(_));
+			let exhausted = Exhausted {
+				attempts: vec![Attempt {
+					provider: Provider::Claude,
+					model: "m",
+					failure,
+				}],
+			};
+			Fault::from(&match recoverable {
+				true => Error::Recoverable(exhausted),
+				false => Error::Unrecoverable(exhausted),
+			})
+		};
+		assert!(matches!(fault(529), Fault::Transient(detail) if detail.contains("said why")));
+		assert!(matches!(fault(401), Fault::Auth(detail) if detail.contains("said why")));
+		assert!(matches!(fault(404), Fault::Unhandled(detail) if detail.contains("said why")));
 	}
 }

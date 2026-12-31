@@ -907,13 +907,16 @@ fn classify(e: &color_eyre::eyre::Report) -> Fault {
 		" 401",
 		" 403",
 	];
+	if let Some(llm) = e.downcast_ref::<ask_llm::Error>() {
+		return llm.into();
+	}
 	let detail = format!("{e:#}");
 	let lc = detail.to_lowercase();
 	if AUTH.iter().any(|t| lc.contains(t)) {
 		return Fault::Auth(detail);
 	}
-	if ["[unavailable]", "lookup failed"].iter().any(|t| lc.contains(t)) {
-		return Fault::Transient(detail); // RFC 5530's server-side refusal, and Gmail's untagged one
+	if ["[unavailable]", "lookup failed", "system error"].iter().any(|t| lc.contains(t)) {
+		return Fault::Transient(detail); // RFC 5530's server-side refusal, and Gmail's untagged ones
 	}
 	let transient = e.chain().any(|c| {
 		c.is::<std::io::Error>()
@@ -1100,6 +1103,7 @@ mod tests {
 		assert_eq!(no("[AUTHENTICATIONFAILED] Invalid credentials (Failure)"), "auth");
 		assert_eq!(no("Lookup failed cdcc0902adbc2-43a940e5826mb213820300d76"), "transient");
 		assert_eq!(no("[UNAVAILABLE] Temporary System Error"), "transient");
+		assert_eq!(no("System Error (Failure)"), "transient");
 		assert_eq!(no("[ALERT] Application-specific password required"), "unhandled");
 		assert_eq!(class(color_eyre::eyre::Report::new(imap::Error::ConnectionLost).wrap_err("IMAP login failed")), "transient");
 	}
