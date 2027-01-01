@@ -1,7 +1,7 @@
 use std::{collections::HashMap, convert::Infallible};
 
 use clap::Args;
-use color_eyre::eyre::{Context, Report, Result, eyre};
+use color_eyre::eyre::{Context, Result, eyre};
 use jiff::{SignedDuration, Timestamp};
 use quick_xml::{Reader, events::Event};
 use reqwest::StatusCode;
@@ -340,7 +340,7 @@ async fn analyze_sentiment(title: &str, llm_config: &LlmConfig) -> Result<String
 		Title of the video: {title}"
 	);
 
-	let lease = v_utils::memory_lease::Lease::acquire().await.map_err(Report::from)?;
+	let lease = v_utils::memory_lease::Lease::acquire().await.map_err(Fault::transient)?;
 	let response = ask_llm::Client::new(llm_config.into())
 		.model(ask_llm::Model::Slow)
 		.ask(&prompt)

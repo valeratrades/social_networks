@@ -653,7 +653,7 @@ impl EmailMonitor {
 
 	/// Unread until a human reads it: a reached goal and a dry-run draft are both theirs to act on.
 	async fn hold(&self, script: &Script, thread: &[EmailMessage], email: &EmailMessage) -> Result<Verdict> {
-		let lease = Lease::acquire().await?;
+		let lease = Lease::acquire().await.wrap_err(NoLease)?;
 		let response = ask_llm::Client::new((&self.llm_config).into())
 			.model(ask_llm::Model::Slow)
 			.ask(&script.prompt(&self.config.email, thread))
@@ -750,7 +750,7 @@ Respond with ONLY "yes" if from a human or "no" if automated/marketing. No expla
 		);
 
 		debug!("Calling LLM for email from: {}", message.from);
-		let lease = Lease::acquire().await?;
+		let lease = Lease::acquire().await.wrap_err(NoLease)?;
 		let response = ask_llm::Client::new((&self.llm_config).into())
 			.model(ask_llm::Model::Medium)
 			.ask(&prompt)
@@ -905,6 +905,11 @@ impl AdapterClient for EmailMonitor {
 	}
 }
 
+/// The memory broker granted nothing.
+#[derive(Debug, derive_more::Display)]
+#[display("no memory lease")]
+struct NoLease;
+
 /// Auth and the server's refusals by the error's text, transient by the type of something in its chain; anything else is `Unhandled`.
 fn classify(e: &color_eyre::eyre::Report) -> Fault {
 	const AUTH: [&str; 8] = [
@@ -921,6 +926,9 @@ fn classify(e: &color_eyre::eyre::Report) -> Fault {
 		return llm.into();
 	}
 	let detail = format!("{e:#}");
+	if e.downcast_ref::<NoLease>().is_some() {
+		return Fault::Transient(detail); // the broker's 403 is a pod it does not see running yet, no credential of ours
+	}
 	let lc = detail.to_lowercase();
 	if AUTH.iter().any(|t| lc.contains(t)) {
 		return Fault::Auth(detail);
@@ -1115,6 +1123,14 @@ mod tests {
 		assert_eq!(no("[UNAVAILABLE] Temporary System Error"), "transient");
 		assert_eq!(no("System Error (Failure)"), "transient");
 		assert_eq!(no("[ALERT] Application-specific password required"), "unhandled");
+		assert_eq!(
+			class(
+				eyre!("lease: HTTP/1.0 403 Forbidden no single running pod")
+					.wrap_err(NoLease)
+					.wrap_err("Failed to process message 820")
+			),
+			"transient"
+		);
 		assert_eq!(class(color_eyre::eyre::Report::new(imap::Error::ConnectionLost).wrap_err("IMAP login failed")), "transient");
 	}
 }
